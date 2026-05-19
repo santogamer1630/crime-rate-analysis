@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crime Analytics Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            background-color: #030712;
+            color: #f3f4f6;
+        }
+        .hero-bg {
+            background: radial-gradient(circle at 70% 30%, rgba(220, 38, 38, 0.12), transparent 50%),
+                        linear-gradient(180deg, rgba(3, 7, 18, 0.4) 0%, #030712 100%),
+                        url('https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1920&q=80');
+            background-size: cover;
+            background-position: center;
+        }
+        .card-glow:hover {
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.1);
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+        
+        /* High-visibility map styling */
+        #liveMapCanvas {
+            background-color: #060b19 !important;
+        }
+        .leaflet-layer {
+            filter: invert(90%) hue-rotate(210deg) brightness(85%) contrast(125%) saturate(140%);
+        }
+        .leaflet-control-zoom-in,
+        .leaflet-control-zoom-out {
+            background-color: #090d16 !important;
+            color: #ffffff !important;
+            border: 1px solid #1f2937 !important;
+        }
+        .leaflet-popup-content-wrapper {
+            background: #090d16 !important;
+            color: #ffffff !important;
+            border: 1px solid #1f2937;
+        }
+        .leaflet-popup-tip {
+            background: #090d16 !important;
+        }
+        .custom-map-label {
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            font-weight: 600;
+            color: #ffffff;
+            text-shadow: 0px 0px 4px rgba(3, 7, 18, 0.9), 1px 1px 2px rgba(3, 7, 18, 1);
+            white-space: nowrap;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col justify-between">
+
+    <header class="border-b border-gray-800 bg-gray-950/80 backdrop-blur-md sticky top-0 z-50">
+        <div class="w-full mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="switchView('landing')">
+                <div class="bg-blue-600/20 p-2 rounded-lg border border-blue-500/30 text-blue-400">
+                    <i data-lucide="shield-alert" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <span class="font-bold tracking-wider text-sm block text-white">CRIME ANALYTICS</span>
+                    <span class="text-xs text-gray-400 tracking-widest block -mt-1">BY REGION</span>
+                </div>
+            </div>
+
+            <div id="header-search" class="hidden md:flex items-center flex-1 max-w-md mx-8">
+                <div class="relative w-full">
+                    <i data-lucide="search" class="absolute left-3 top-2.5 h-4 w-4 text-gray-500"></i>
+                    <input type="text" placeholder="Search region, city or crime type..." 
+                           class="w-full bg-gray-900 border border-gray-800 rounded-lg pl-10 pr-4 py-2 text-sm text-gray-300 focus:outline-none focus:border-indigo-500 transition">
+                </div>
+            </div>
+
+            <nav id="public-nav" class="flex space-x-8 text-sm font-medium">
+                <button onclick="switchView('landing')" id="nav-home-btn" class="text-blue-400 border-b-2 border-blue-500 pb-5 pt-5 focus:outline-none transition-colors duration-200">Home</button>
+                <button onclick="switchView('dashboard')" id="nav-dash-btn" class="text-gray-300 hover:text-white pb-5 pt-5 focus:outline-none transition-colors duration-200">Dashboard</button>
+                <button onclick="switchView('map')" id="nav-map-btn" class="text-gray-300 hover:text-white pb-5 pt-5 focus:outline-none transition-colors duration-200">Map View</button>
+                <button onclick="switchView('analysis')" id="nav-analysis-btn" class="text-gray-300 hover:text-white pb-5 pt-5 focus:outline-none transition-colors duration-200">Analysis</button>
+                <button onclick="switchView('reports')" id="nav-reports-btn" class="text-gray-300 hover:text-white pb-5 pt-5 focus:outline-none transition-colors duration-200">Reports</button>
+            </nav>
+
+            <div class="flex items-center space-x-4">
+                <button class="p-2 text-gray-400 hover:text-white transition relative">
+                    <i data-lucide="bell" class="w-5 h-5"></i>
+                    <span class="absolute top-1.5 right-1.5 bg-red-500 w-2 h-2 rounded-full"></span>
+                </button>
+                
+                <button id="auth-btn" onclick="switchView('dashboard')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center space-x-2 transition shadow-lg shadow-indigo-600/20">
+                    <i data-lucide="user" class="w-4 h-4"></i>
+                    <span>Login / Register</span>
+                </button>
+
+                <div id="admin-profile" class="hidden flex items-center space-x-3 border-l border-gray-800 pl-4">
+                    <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=80&h=80&q=80" alt="Admin" class="w-8 h-8 rounded-full border border-indigo-500/50">
+                    <div class="hidden lg:block text-left">
+                        <span class="text-xs font-semibold block text-white">Admin</span>
+                        <span class="text-[10px] text-gray-400 block -mt-0.5">Super Admin</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div id="landing-view" class="w-full transition-all duration-300">
+        <section class="hero-bg relative pt-20 pb-16 px-4 sm:px-6 lg:px-8">
+            <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                <div class="lg:col-span-6 space-y-6">
+                    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-tight">
+                        Crime Rate Analysis <br>
+                        <span class="text-indigo-400">by Region</span>
+                    </h1>
+                    <p class="text-gray-400 text-lg max-w-xl leading-relaxed">
+                        Explore, analyze, and visualize crime data across different regions. Our analytics dashboard helps you understand crime trends, patterns, and insights for a safer tomorrow.
+                    </p>
+                    <div class="flex flex-wrap gap-4 pt-2">
+                        <button onclick="switchView('dashboard')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium flex items-center space-x-2 transition shadow-lg shadow-indigo-600/30">
+                            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                            <span>Explore Dashboard</span>
+                        </button>
+                        <button onclick="switchView('map')" class="bg-transparent hover:bg-gray-800 text-white border border-gray-700 px-6 py-3 rounded-lg font-medium flex items-center space-x-2 transition">
+                            <i data-lucide="map" class="w-5 h-5"></i>
+                            <span>View Crime Map</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="landing-stats-target"></section>
+    </div>
+
+    <div id="dashboard-view" class="hidden w-full flex-grow flex flex-col md:flex-row">
+        <aside class="w-full md:w-64 bg-gray-950/60 border-r border-gray-900 p-4 flex flex-col justify-between" id="dashboard-sidebar-nav"></aside>
+
+        <main class="flex-1 bg-[#050b18] p-6 lg:p-8 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white">Welcome, Admin 👋</h2>
+                    <p class="text-xs text-gray-400 mt-0.5">Crime rate overview and analysis by region</p>
+                </div>
+                <div class="bg-gray-900/60 border border-gray-800 rounded-lg px-3 py-1.5 text-xs text-gray-300 flex items-center gap-2">
+                    <i data-lucide="calendar" class="w-4 h-4 text-gray-500"></i> May 01, 2023 - May 31, 2024
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="dash-stats-target"></div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 bg-gray-900/30 border border-gray-800 rounded-xl p-5 flex flex-col justify-between">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Static Geographic Preview</h4>
+                    <div class="w-full flex flex-col items-center justify-center py-4 cursor-pointer" onclick="switchView('map')">
+                        <svg class="w-48 h-48 text-indigo-500/20 fill-current stroke-indigo-500/40" viewBox="0 0 200 220">
+                            <path d="M100,20 L120,40 L110,60 L130,80 L120,100 L140,110 L150,100 L170,120 L150,140 L160,160 L140,170 L130,190 L110,210 L100,200 L90,210 L70,190 L80,160 L60,150 L50,130 L60,110 L40,100 L50,80 L40,60 L60,40 Z" />
+                        </svg>
+                        <span class="text-xs text-indigo-400 mt-2 hover:underline">Click to load full interactive screen map →</span>
+                    </div>
+                </div>
+                <div class="lg:col-span-7 bg-gray-900/30 border border-gray-800 rounded-xl p-5 min-h-[300px]">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="map-view" class="hidden w-full flex-grow flex flex-col md:flex-row">
+        <aside class="w-full md:w-64 bg-gray-950/60 border-r border-gray-900 p-4 flex flex-col justify-between" id="map-sidebar-nav"></aside>
+        <main class="flex-1 bg-[#050b18] p-6 lg:p-8 flex flex-col space-y-4">
+            <h2 class="text-2xl font-bold text-white">Geographical Hotspots Map</h2>
+            <div class="w-full flex-grow bg-gray-950 border border-gray-800 rounded-xl overflow-hidden min-h-[550px]" id="liveMapCanvas"></div>
+        </main>
+    </div>
+
+    <div id="analysis-view" class="hidden w-full flex-grow flex flex-col md:flex-row">
+        <aside class="w-full md:w-64 bg-gray-950/60 border-r border-gray-900 p-4 flex flex-col justify-between" id="analysis-sidebar-nav"></aside>
+        <main class="flex-1 bg-[#050b18] p-6 lg:p-8 space-y-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-900 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white">Advanced Crime Analysis</h2>
+                    <p class="text-xs text-gray-400 mt-0.5">Granular trend reporting metrics and structural demographic indexing</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-gray-900/30 border border-gray-800 rounded-xl p-5 h-[360px] flex flex-col">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Regional Distribution Segment Weighting</h4>
+                    <div class="flex-1 min-h-0">
+                        <canvas id="analysisHorizontalChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-gray-900/30 border border-gray-800 rounded-xl p-5 h-[360px] flex flex-col">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Historical Recurrence Rate Baseline Comparisons</h4>
+                    <div class="flex-1 min-h-0">
+                        <canvas id="analysisCompareLineChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gray-900/30 border border-gray-800 rounded-xl p-5">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-4">Macro-Level Regional Demographics Ledger</h4>
+                <div class="overflow-x-auto w-full">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="text-gray-500 border-b border-gray-850">
+                                <th class="pb-3 font-semibold">Region Context</th>
+                                <th class="pb-3 font-semibold">Reported Incidents</th>
+                                <th class="pb-3 font-semibold">Resolved Cases</th>
+                                <th class="pb-3 font-semibold">Density Index (/k)</th>
+                                <th class="pb-3 font-semibold text-right">Zoning Assessment</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-850 text-gray-300">
+                            <tr>
+                                <td class="py-3 font-medium text-white">Delhi NCR</td>
+                                <td class="py-3">4,890</td>
+                                <td class="py-3">3,120</td>
+                                <td class="py-3">4.24</td>
+                                <td class="py-3 text-right"><span class="text-red-400 bg-red-950/30 border border-red-900/30 px-2 py-0.5 rounded">Critical Risk</span></td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 font-medium text-white">Maharashtra State</td>
+                                <td class="py-3">3,450</td>
+                                <td class="py-3">2,890</td>
+                                <td class="py-3">2.81</td>
+                                <td class="py-3 text-right"><span class="text-orange-400 bg-orange-950/30 border border-orange-900/30 px-2 py-0.5 rounded">Elevated Warning</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="reports-view" class="hidden w-full flex-grow flex flex-col md:flex-row">
+        <aside class="w-full md:w-64 bg-gray-950/60 border-r border-gray-900 p-4 flex flex-col justify-between" id="reports-sidebar-nav"></aside>
+        
+        <main class="flex-1 bg-[#050b18] p-6 lg:p-8 space-y-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-900 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white">Intelligence & Investigative Reports</h2>
+                    <p class="text-xs text-gray-400 mt-0.5">Validated data ledgers, summary compliance reviews, and legal briefings</p>
+                </div>
+                <button class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-indigo-600/20">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Compile New Draft
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <div class="bg-gray-900/40 border border-gray-800/60 rounded-xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider block">Total Filed Reports</span>
+                        <h3 class="text-xl font-bold text-white mt-1">1,248</h3>
+                    </div>
+                    <div class="text-indigo-400 bg-indigo-500/10 p-2 rounded-lg"><i data-lucide="folder" class="w-5 h-5"></i></div>
+                </div>
+                <div class="bg-gray-900/40 border border-gray-800/60 rounded-xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider block">Generated This Month</span>
+                        <h3 class="text-xl font-bold text-emerald-400 mt-1">14 New Logs</h3>
+                    </div>
+                    <div class="text-emerald-400 bg-emerald-500/10 p-2 rounded-lg"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
+                </div>
+                <div class="bg-gray-900/40 border border-gray-800/60 rounded-xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider block">Pending Executive Review</span>
+                        <h3 class="text-xl font-bold text-orange-400 mt-1">3 Documents</h3>
+                    </div>
+                    <div class="text-orange-400 bg-orange-500/10 p-2 rounded-lg"><i data-lucide="clock" class="w-5 h-5"></i></div>
+                </div>
+                <div class="bg-gray-900/40 border border-gray-800/60 rounded-xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider block">Active Storage Load</span>
+                        <h3 class="text-xl font-bold text-white mt-1">24% (2.4 GB)</h3>
+                    </div>
+                    <div class="text-blue-400 bg-blue-500/10 p-2 rounded-lg"><i data-lucide="hard-drive" class="w-5 h-5"></i></div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-between items-center bg-gray-900/20 border border-gray-850 rounded-xl p-4 gap-4">
+                <div class="relative w-full sm:max-w-xs">
+                    <i data-lucide="search" class="absolute left-3 top-2.5 w-4 h-4 text-gray-500"></i>
+                    <input type="text" placeholder="Filter by keywords, case ID..." class="w-full bg-gray-950 border border-gray-850 rounded-lg pl-9 pr-4 py-1.5 text-xs text-gray-300 focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="flex gap-2 w-full sm:w-auto justify-end">
+                    <select class="bg-gray-950 border border-gray-850 rounded-lg px-3 py-1.5 text-xs text-gray-400 focus:outline-none">
+                        <option>All Jurisdictions</option>
+                        <option>Delhi NCR</option>
+                        <option>Maharashtra</option>
+                    </select>
+                    <select class="bg-gray-950 border border-gray-850 rounded-lg px-3 py-1.5 text-xs text-gray-400 focus:outline-none">
+                        <option>Sort by: Most Recent</option>
+                        <option>Sort by: Highest Risk</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 bg-gray-900/30 border border-gray-800 rounded-xl overflow-hidden">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-white/5 text-gray-400 uppercase text-[10px] tracking-widest border-b border-gray-850">
+                            <tr>
+                                <th class="px-4 py-3 font-semibold">Report Identifier</th>
+                                <th class="px-4 py-3 font-semibold">Contextual Title</th>
+                                <th class="px-4 py-3 font-semibold">Published Date</th>
+                                <th class="px-4 py-3 font-semibold text-center">Status</th>
+                                <th class="px-4 py-3 font-semibold text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-850 text-gray-300">
+                            <tr class="hover:bg-white/[0.01] transition-colors">
+                                <td class="px-4 py-4 font-bold text-white">#REP-2026-042</td>
+                                <td class="px-4 py-4">Quarterly Security Assessment - Delhi Sector</td>
+                                <td class="px-4 py-4 text-gray-400">May 15, 2026</td>
+                                <td class="px-4 py-4 text-center"><span class="text-indigo-400 bg-indigo-950/40 border border-indigo-900/30 px-2 py-0.5 rounded-full text-[10px]">Verified</span></td>
+                                <td class="px-4 py-4 text-right flex justify-end gap-3 text-gray-400"><button class="hover:text-indigo-400"><i data-lucide="eye" class="w-4 h-4"></i></button><button class="hover:text-white"><i data-lucide="download" class="w-4 h-4"></i></button></td>
+                            </tr>
+                            <tr class="hover:bg-white/[0.01] transition-colors">
+                                <td class="px-4 py-4 font-bold text-white">#REP-2026-041</td>
+                                <td class="px-4 py-4">Regional Hotspot Dispersal Shift: Mumbai Central</td>
+                                <td class="px-4 py-4 text-gray-400">May 12, 2026</td>
+                                <td class="px-4 py-4 text-center"><span class="text-gray-400 bg-gray-800/40 border border-gray-700/30 px-2 py-0.5 rounded-full text-[10px]">Archived</span></td>
+                                <td class="px-4 py-4 text-right flex justify-end gap-3 text-gray-400"><button class="hover:text-indigo-400"><i data-lucide="eye" class="w-4 h-4"></i></button><button class="hover:text-white"><i data-lucide="download" class="w-4 h-4"></i></button></td>
+                            </tr>
+                            <tr class="hover:bg-white/[0.01] transition-colors">
+                                <td class="px-4 py-4 font-bold text-white">#REP-2026-040</td>
+                                <td class="px-4 py-4">Cybercrime Infrastructure Attack Incident Brief</td>
+                                <td class="px-4 py-4 text-gray-400">May 10, 2026</td>
+                                <td class="px-4 py-4 text-center"><span class="text-orange-400 bg-orange-950/40 border border-orange-900/30 px-2 py-0.5 rounded-full text-[10px]">Pending Sign-off</span></td>
+                                <td class="px-4 py-4 text-right flex justify-end gap-3 text-gray-400"><button class="hover:text-indigo-400"><i data-lucide="edit" class="w-4 h-4"></i></button><button class="hover:text-white"><i data-lucide="download" class="w-4 h-4"></i></button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="lg:col-span-4 bg-gray-900/20 border border-gray-850 rounded-xl p-5 flex flex-col justify-between">
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-2">
+                            <i data-lucide="sliders" class="w-4 h-4 text-indigo-400"></i> Executive Compiler Tool
+                        </h4>
+                        <p class="text-[11px] text-gray-500 mb-4 leading-relaxed">Select specialized metrics layers below to dynamically compile a verified compliance evaluation PDF document.</p>
+                        
+                        <div class="space-y-3 text-xs">
+                            <label class="flex items-center gap-2 cursor-pointer text-gray-300">
+                                <input type="checkbox" checked class="accent-indigo-500 rounded bg-gray-950 border-gray-850">
+                                <span>Include Recidivism Analysis Matrix</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer text-gray-300">
+                                <input type="checkbox" checked class="accent-indigo-500 rounded bg-gray-950 border-gray-850">
+                                <span>Attach Regional GIS Hotspots Grid</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer text-gray-300">
+                                <input type="checkbox" class="accent-indigo-500 rounded bg-gray-950 border-gray-850">
+                                <span>Append Local Precinct Dispatch Timelines</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <button class="w-full mt-6 py-2.5 bg-gray-950 border border-gray-800 text-gray-300 hover:text-white rounded-lg text-xs font-semibold hover:bg-gray-900 transition-colors flex items-center justify-center gap-2">
+                        <i data-lucide="printer" class="w-3.5 h-3.5 text-gray-400"></i> Compile Bespoke Report (.pdf)
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <footer class="border-t border-gray-900 bg-gray-950/40 py-5 text-center text-xs text-gray-500">
+        &copy; 2026 Crime Analytics Platform. All rights reserved.
+    </footer>
+
+    <div id="sidebar-menu-template" class="hidden">
+        <div class="space-y-1">
+            <button onclick="switchView('dashboard')" id="side-dash" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition text-gray-400 hover:text-white hover:bg-gray-900">
+                <i data-lucide="layout-dashboard" class="w-4 h-4"></i> <span>Dashboard</span>
+            </button>
+            <button onclick="switchView('map')" id="side-map" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition text-gray-400 hover:text-white hover:bg-gray-900">
+                <i data-lucide="map" class="w-4 h-4"></i> <span>Map View</span>
+            </button>
+            <button onclick="switchView('analysis')" id="side-analysis" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition text-gray-400 hover:text-white hover:bg-gray-900">
+                <i data-lucide="bar-chart-2" class="w-4 h-4"></i> <span>Crime Analysis</span>
+            </button>
+            <button onclick="switchView('reports')" id="side-reports" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition text-gray-400 hover:text-white hover:bg-gray-900">
+                <i data-lucide="folder-heart" class="w-4 h-4"></i> <span>Reports</span>
+            </button>
+        </div>
+        <button onclick="switchView('landing')" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-red-950/20 border border-transparent hover:border-red-900/30 transition w-full">
+            <i data-lucide="log-out" class="w-4 h-4"></i> <span>Logout</span>
+        </button>
+    </div>
+
+    <div id="stats-component-source" class="hidden">
+        <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-5 flex items-center space-x-4">
+            <div class="bg-indigo-500/10 p-3 rounded-xl border border-indigo-500/20 text-indigo-400"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></div>
+            <div><p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Total Crimes</p><h3 class="text-xl font-bold text-white mt-0.5">24,567</h3><p class="text-[11px] text-purple-400 font-semibold mt-0.5">+12.5% vs last year</p></div>
+        </div>
+        <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-5 flex items-center space-x-4">
+            <div class="bg-emerald-500/10 p-3 rounded-xl border border-emerald-500/20 text-emerald-400"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+            <div><p class="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Safest Region</p><h3 class="text-lg font-bold text-white mt-0.5 truncate">Himachal Pradesh</h3><p class="text-[11px] text-gray-400 mt-0.5">1,245 Crimes</p></div>
+        </div>
+        <div class="bg-red-950/20 border border-red-900/30 rounded-xl p-5 flex items-center space-x-4">
+            <div class="bg-red-500/10 p-3 rounded-xl border border-red-500/20 text-red-400"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div>
+            <div><p class="text-[10px] text-red-400 font-bold uppercase tracking-wider">Most Dangerous</p><h3 class="text-lg font-bold text-white mt-0.5">Delhi</h3><p class="text-[11px] text-gray-400 mt-0.5">4,890 Crimes</p></div>
+        </div>
+        <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-5 flex items-center space-x-4">
+            <div class="bg-blue-500/10 p-3 rounded-xl border border-blue-500/20 text-blue-400"><i data-lucide="trending-up" class="w-5 h-5"></i></div>
+            <div><p class="text-[10px] text-blue-400 font-bold uppercase tracking-wider">Crime Growth</p><h3 class="text-xl font-bold text-white mt-0.5">12.5%</h3><p class="text-[11px] text-gray-400 mt-0.5">vs last year</p></div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        document.getElementById('landing-stats-target').innerHTML = document.getElementById('stats-component-source').innerHTML;
+        document.getElementById('dash-stats-target').innerHTML = document.getElementById('stats-component-source').innerHTML;
+        
+        document.getElementById('dashboard-sidebar-nav').innerHTML = document.getElementById('sidebar-menu-template').innerHTML;
+        document.getElementById('map-sidebar-nav').innerHTML = document.getElementById('sidebar-menu-template').innerHTML;
+        document.getElementById('analysis-sidebar-nav').innerHTML = document.getElementById('sidebar-menu-template').innerHTML;
+        document.getElementById('reports-sidebar-nav').innerHTML = document.getElementById('sidebar-menu-template').innerHTML;
+
+        let leafletMapInstance = null;
+        let analysisChartsInitialized = false;
+
+        function switchView(viewName) {
+            const views = {
+                landing: document.getElementById('landing-view'),
+                dashboard: document.getElementById('dashboard-view'),
+                map: document.getElementById('map-view'),
+                analysis: document.getElementById('analysis-view'),
+                reports: document.getElementById('reports-view')
+            };
+            
+            const searchBar = document.getElementById('header-search');
+            const authBtn = document.getElementById('auth-btn');
+            const profileCard = document.getElementById('admin-profile');
+            
+            Object.keys(views).forEach(key => views[key].classList.add('hidden'));
+            
+            const navLinks = {
+                landing: document.getElementById('nav-home-btn'),
+                dashboard: document.getElementById('nav-dash-btn'),
+                map: document.getElementById('nav-map-btn'),
+                analysis: document.getElementById('nav-analysis-btn'),
+                reports: document.getElementById('nav-reports-btn')
+            };
+
+            Object.keys(navLinks).forEach(k => navLinks[k].className = "text-gray-300 hover:text-white pb-5 pt-5 focus:outline-none transition-colors duration-200");
+            navLinks[viewName].className = "text-blue-400 border-b-2 border-blue-500 pb-5 pt-5 focus:outline-none transition-colors duration-200";
+
+            if (viewName === 'landing') {
+                views.landing.classList.remove('hidden');
+                searchBar.classList.add('hidden');
+                authBtn.classList.remove('hidden');
+                profileCard.classList.add('hidden');
+            } else {
+                views[viewName].classList.remove('hidden');
+                searchBar.classList.remove('hidden');
+                authBtn.classList.add('hidden');
+                profileCard.classList.remove('hidden');
+
+                document.querySelectorAll('#side-dash, #side-map, #side-analysis, #side-reports').forEach(b => {
+                    b.className = "w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition text-gray-400 hover:text-white hover:bg-gray-900";
+                });
+                
+                if (viewName === 'dashboard') {
+                    document.querySelectorAll('#side-dash').forEach(b => b.className = "w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition bg-indigo-950 text-indigo-400 border-l-4 border-indigo-500");
+                } else if (viewName === 'map') {
+                    document.querySelectorAll('#side-map').forEach(b => b.className = "w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition bg-indigo-950 text-indigo-400 border-l-4 border-indigo-500");
+                    setTimeout(initializeLeafletMap, 100);
+                } else if (viewName === 'analysis') {
+                    document.querySelectorAll('#side-analysis').forEach(b => b.className = "w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition bg-indigo-950 text-indigo-400 border-l-4 border-indigo-500");
+                    setTimeout(initializeAnalysisCharts, 100);
+                } else if (viewName === 'reports') {
+                    document.querySelectorAll('#side-reports').forEach(b => b.className = "w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition bg-indigo-950 text-indigo-400 border-l-4 border-indigo-500");
+                }
+            }
+            lucide.createIcons();
+        }
+
+        function initializeLeafletMap() {
+            if (leafletMapInstance) {
+                leafletMapInstance.invalidateSize();
+                return;
+            }
+            leafletMapInstance = L.map('liveMapCanvas', { zoomControl: true }).setView([22.5000, 78.9372], 5);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png', {
+                maxZoom: 20,
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }).addTo(leafletMapInstance);
+
+            const regionalZoningMarkers = [
+                { city: "Delhi", coords: [28.6139, 77.2090], risk: "High Severity", color: "#ef4444" }, 
+                { city: "Mumbai", coords: [19.0760, 72.8777], risk: "Medium Severity", color: "#f97316" }, 
+                { city: "Bengaluru", coords: [12.9716, 77.5946], risk: "Medium Severity", color: "#fb923c" }, 
+                { city: "Kolkata", coords: [22.5726, 88.3639], risk: "Moderate Severity", color: "#eab308" }, 
+                { city: "Himachal Pradesh", coords: [31.1048, 77.1734], risk: "Minimal Risk", color: "#10b981" } 
+            ];
+
+            regionalZoningMarkers.forEach(zone => {
+                L.circleMarker(zone.coords, { radius: 12, fillColor: zone.color, color: zone.color, weight: 2, opacity: 0.9, fillOpacity: 0.4 }).addTo(leafletMapInstance);
+                L.marker(zone.coords, { icon: L.divIcon({ className: 'custom-map-label', html: zone.city, iconAnchor: [-16, 4] }), interactive: false }).addTo(leafletMapInstance);
+            });
+        }
+
+        function initializeAnalysisCharts() {
+            if(analysisChartsInitialized) return;
+            analysisChartsInitialized = true;
+
+            new Chart(document.getElementById('analysisHorizontalChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Kolkata', 'Bengaluru', 'Mumbai', 'Delhi'],
+                    datasets: [
+                        { label: 'Violent Crime', data: [580, 680, 920, 1180], backgroundColor: '#ef4444' },
+                        { label: 'Cyber Threat', data: [540, 1520, 1310, 820], backgroundColor: '#06b6d4' },
+                        { label: 'Property Theft', data: [1320, 810, 1220, 2890], backgroundColor: '#f97316' }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { 
+                            position: 'top',
+                            labels: { color: '#9ca3af', font: { size: 10 } } 
+                        } 
+                    },
+                    scales: {
+                        x: { stacked: true, grid: { color: '#1f2937' }, ticks: { color: '#9ca3af' } },
+                        y: { stacked: true, ticks: { color: '#9ca3af' } }
+                    }
+                }
+            });
+
+            new Chart(document.getElementById('analysisCompareLineChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: ['Q1', 'Q2', 'Q3', 'Q4'],
+                    datasets: [
+                        { 
+                            label: 'Metropolitan Hotspots', 
+                            data: [34, 42, 38, 48], 
+                            borderColor: '#6366f1', 
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            tension: 0.3,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#6366f1'
+                        },
+                        { 
+                            label: 'Rural Base Matrix', 
+                            data: [18, 16, 21, 19], 
+                            borderColor: '#10b981', 
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            tension: 0.3,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#10b981'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { 
+                            position: 'top',
+                            labels: { color: '#9ca3af', font: { size: 10 } } 
+                        } 
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#9ca3af' } },
+                        y: { 
+                            grid: { color: '#1f2937' }, 
+                            ticks: { color: '#9ca3af' },
+                            min: 15,
+                            max: 50
+                        }
+                    }
+                }
+            });
+        }
+
+        new Chart(document.getElementById('trendChart').getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                datasets: [
+                    { label: '2024', data: [2.3, 3.1, 2.8, 3.5, 3.2, 3.8, 3.7, 4.3, 3.8, 3.5, 3.2, 3.4], borderColor: '#ef4444', backgroundColor: 'transparent', borderWidth: 2.5, tension: 0.3 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: '#9ca3af', font: { size: 10 } } },
+                    y: { grid: { color: '#1f2937' }, ticks: { color: '#9ca3af', font: { size: 10 }, callback: v => v + 'K' } }
+                }
+            }
+        });
+
+        lucide.createIcons();
+    </script>
+</body>
+</html>

@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crime Analytics Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #030712;
+            color: #f3f4f6;
+        }
+        .hero-bg {
+            background: radial-gradient(circle at 70% 30%, rgba(220, 38, 38, 0.12), transparent 50%),
+                        linear-gradient(180deg, rgba(3, 7, 18, 0.4) 0%, #030712 100%),
+                        url('https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1920&q=80');
+            background-size: cover;
+            background-position: center;
+        }
+        .card-glow:hover {
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.1);
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+        .sidebar-link.active {
+            background-color: #1e1b4b;
+            color: #818cf8;
+            border-left: 4px solid #4f46e5;
+        }
+        /* Custom scrollbar for data tables */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0f19;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f2937;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col justify-between">
+
+    <header class="border-b border-gray-800 bg-gray-950/80 backdrop-blur-md sticky top-0 z-50">
+        <div class="w-full mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="switchView('landing')">
+                <div class="bg-blue-600/20 p-2 rounded-lg border border-blue-500/30 text-blue-400">
+                    <i data-lucide="shield-alert" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <span class="font-bold tracking-wider text-sm block text-white">CRIME ANALYTICS</span>
+                    <span class="text-xs text-gray-400 tracking-widest block -mt-1">BY REGION</span>
+                </div>
+            </div>
+
+            <div id="header-search" class="hidden md:flex items-center flex-1 max-w-md mx-8">
+                <div class="relative w-full">
+                    <i data-lucide="search" class="absolute left-3 top-2.5 h-4 w-4 text-gray-500"></i>
+                    <input type="text" placeholder="Search region, city or crime type..." 
+                           class="w-full bg-gray-900 border border-gray-800 rounded-lg pl-10 pr-4 py-2 text-sm text-gray-300 focus:outline-none focus:border-indigo-500 transition">
+                </div>
+            </div>
+
+            <nav id="public-nav" class="flex space-x-8 text-sm font-medium">
+                <button onclick="switchView('landing')" id="nav-home-btn" class="text-blue-400 border-b-2 border-blue-500 pb-5 pt-5 focus:outline-none transition-colors duration-200">Home</button>
+                <button onclick="switchView('dashboard')" id="nav-dash-btn" class="text-gray-300 hover:text-white pb-5 pt-5 focus:outline-none transition-colors duration-200">Dashboard</button>
+                <a href="#" class="text-gray-300 hover:text-white transition pb-5 pt-5">Map View</a>
+                <a href="#" class="text-gray-300 hover:text-white transition pb-5 pt-5">Analysis</a>
+                <a href="#" class="text-gray-300 hover:text-white transition pb-5 pt-5">Reports</a>
+            </nav>
+
+            <div class="flex items-center space-x-4">
+                <button class="p-2 text-gray-400 hover:text-white transition relative">
+                    <i data-lucide="bell" class="w-5 h-5"></i>
+                    <span class="absolute top-1.5 right-1.5 bg-red-500 w-2 h-2 rounded-full"></span>
+                </button>
+                
+                <button id="auth-btn" onclick="switchView('dashboard')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center space-x-2 transition shadow-lg shadow-indigo-600/20">
+                    <i data-lucide="user" class="w-4 h-4"></i>
+                    <span>Login / Register</span>
+                </button>
+
+                <div id="admin-profile" class="hidden flex items-center space-x-3 border-l border-gray-800 pl-4">
+                    <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=80&h=80&q=80" alt="Admin" class="w-8 h-8 rounded-full border border-indigo-500/50">
+                    <div class="hidden lg:block text-left">
+                        <span class="text-xs font-semibold block text-white">Admin</span>
+                        <span class="text-[10px] text-gray-400 block -mt-0.5">Super Admin</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div id="landing-view" class="w-full transition-all duration-300">
+        <section class="hero-bg relative pt-20 pb-16 px-4 sm:px-6 lg:px-8">
+            <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                <div class="lg:col-span-6 space-y-6">
+                    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-tight">
+                        Crime Rate Analysis <br>
+                        <span class="text-indigo-400">by Region</span>
+                    </h1>
+                    <p class="text-gray-400 text-lg max-w-xl leading-relaxed">
+                        Explore, analyze, and visualize crime data across different regions. Our analytics dashboard helps you understand crime trends, patterns, and insights for a safer tomorrow.
+                    </p>
+                    <div class="flex flex-wrap gap-4 pt-2">
+                        <button onclick="switchView('dashboard')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium flex items-center space-x-2 transition shadow-lg shadow-indigo-600/30">
+                            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                            <span>Explore Dashboard</span>
+                        </button>
+                        <button class="bg-transparent hover:bg-gray-800 text-white border border-gray-700 px-6 py-3 rounded-lg font-medium flex items-center space-x-2 transition">
+                            <i data-lucide="map" class="w-5 h-5"></i>
+                            <span>View Crime Map</span>
+                        </button>
+                    </div>
+                    <div class="flex items-center space-x-2 text-xs text-gray-400 pt-4">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
+                        <span>Trusted Data. Real Insights. Safer Communities.</span>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-6 h-64 lg:h-96 relative hidden lg:flex items-center justify-center">
+                    <div class="absolute top-1/4 left-1/3 animate-bounce bg-red-500/20 p-2 rounded-full border border-red-500 shadow-lg">
+                        <i data-lucide="alert-triangle" class="w-5 h-5 text-red-500"></i>
+                    </div>
+                    <div class="absolute top-1/2 left-2/3 animate-pulse bg-red-500/20 p-3 rounded-full border border-red-500 shadow-xl">
+                        <i data-lucide="alert-triangle" class="w-6 h-6 text-red-500"></i>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="landing-stats-target">
+            </section>
+
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+            <div class="text-center mb-12">
+                <h2 class="text-2xl font-bold text-white tracking-wide">What You Can Do</h2>
+                <div class="w-12 h-1 bg-indigo-500 mx-auto mt-2 rounded"></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="bg-gray-900/40 border border-gray-800/60 rounded-xl p-6 transition duration-300 card-glow">
+                    <div class="text-indigo-400 mb-4"><i data-lucide="layout-grid" class="w-6 h-6"></i></div>
+                    <h4 class="text-white font-semibold mb-2">Interactive Dashboard</h4>
+                    <p class="text-gray-400 text-sm leading-relaxed">Analyze crime data with advanced charts and visualizations.</p>
+                </div>
+                <div class="bg-gray-900/40 border border-gray-800/60 rounded-xl p-6 transition duration-300 card-glow">
+                    <div class="text-red-400 mb-4"><i data-lucide="map-pin" class="w-6 h-6"></i></div>
+                    <h4 class="text-white font-semibold mb-2">Crime Map</h4>
+                    <p class="text-gray-400 text-sm leading-relaxed">View crime hotspots and safe zones on interactive maps.</p>
+                </div>
+                <div class="bg-gray-900/40 border border-gray-800/60 rounded-xl p-6 transition duration-300 card-glow">
+                    <div class="text-blue-400 mb-4"><i data-lucide="trending-up" class="w-6 h-6"></i></div>
+                    <h4 class="text-white font-semibold mb-2">Trend Analysis</h4>
+                    <p class="text-gray-400 text-sm leading-relaxed">Track crime trends over time and predict future patterns.</p>
+                </div>
+                <div class="bg-gray-900/40 border border-gray-800/60 rounded-xl p-6 transition duration-300 card-glow">
+                    <div class="text-emerald-400 mb-4"><i data-lucide="file-text" class="w-6 h-6"></i></div>
+                    <h4 class="text-white font-semibold mb-2">Detailed Reports</h4>
+                    <p class="text-gray-400 text-sm leading-relaxed">Generate and download detailed crime analysis reports.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="dashboard-view" class="hidden w-full flex-grow flex flex-col md:flex-row transition-all duration-300">
+        
+        <aside class="w-full md:w-64 bg-gray-950/60 border-r border-gray-900 p-4 flex flex-col justify-between space-y-8">
+            <div class="space-y-1">
+                <a href="#" class="sidebar-link active flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium transition">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-900 transition">
+                    <i data-lucide="map" class="w-4 h-4"></i>
+                    <span>Map View</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-900 transition">
+                    <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
+                    <span>Crime Analysis</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-900 transition">
+                    <i data-lucide="folder-heart" class="w-4 h-4"></i>
+                    <span>Reports</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-900 transition">
+                    <i data-lucide="line-chart" class="w-4 h-4"></i>
+                    <span>Predictions</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-900 transition">
+                    <i data-lucide="bell" class="w-4 h-4"></i>
+                    <span>Alerts</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-900 transition">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                    <span>Data Management</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-900 transition">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span>Settings</span>
+                </a>
+                <a href="#" class="sidebar-link flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-900 transition">
+                    <i data-lucide="help-circle" class="w-4 h-4"></i>
+                    <span>Help & Support</span>
+                </a>
+            </div>
+            
+            <button onclick="switchView('landing')" class="flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-red-950/20 border border-transparent hover:border-red-900/30 transition w-full">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span>Logout</span>
+            </button>
+        </aside>
+
+        <main class="flex-1 bg-[#050b18] p-6 lg:p-8 space-y-6">
+            
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                        Welcome, Admin <span class="animate-pulse">👋</span>
+                    </h2>
+                    <p class="text-xs text-gray-400 mt-0.5">Crime rate overview and analysis by region</p>
+                </div>
+                <div class="bg-gray-900/60 border border-gray-800 rounded-lg px-3 py-1.5 flex items-center space-x-2 text-xs font-medium text-gray-300">
+                    <i data-lucide="calendar" class="w-4 h-4 text-gray-500"></i>
+                    <span>May 01, 2023 - May 31, 2024</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="dash-stats-target">
+                </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <div class="lg:col-span-5 bg-gray-900/30 border border-gray-800 rounded-xl p-5 relative min-h-[400px] flex flex-col justify-between">
+                    <div class="flex justify-between items-start">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Crime Rate By Region</h4>
+                    </div>
+                    
+                    <div class="w-full flex items-center justify-center py-4 relative">
+                        <svg class="w-64 h-72 text-indigo-500/20 fill-current stroke-indigo-500/40 stroke-1" viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M100,20 L120,40 L110,60 L130,80 L120,100 L140,110 L150,100 L170,120 L150,140 L160,160 L140,170 L130,190 L110,210 L100,200 L90,210 L70,190 L80,160 L60,150 L50,130 L60,110 L40,100 L50,80 L40,60 L60,40 Z" />
+                            <path d="M75,120 L110,125 L125,145 L105,160 L85,155 L70,140 Z" class="fill-indigo-600/70 stroke-indigo-400 stroke-2" />
+                        </svg>
+
+                        <div class="absolute bottom-12 right-6 bg-slate-950/90 border border-gray-800 rounded-lg p-3 shadow-xl backdrop-blur-sm max-w-[160px]">
+                            <p class="text-xs font-bold text-white">Maharashtra</p>
+                            <p class="text-[11px] text-gray-400 mt-1">Crime Rate: <span class="text-white font-medium">2,345</span></p>
+                            <a href="#" class="text-[10px] text-indigo-400 hover:underline font-medium block mt-1.5">View Details</a>
+                        </div>
+
+                        <div class="absolute top-4 right-2 flex items-center space-x-2 bg-slate-950/40 p-2 rounded border border-gray-900">
+                            <div class="w-2.5 h-16 bg-gradient-to-t from-blue-600 via-purple-600 to-red-600 rounded"></div>
+                            <div class="flex flex-col justify-between h-16 text-[9px] uppercase tracking-wider text-gray-500 font-bold">
+                                <span>High Crime</span>
+                                <span>Low Crime</span>
+                            </div>
+                        </div>
+
+                        <div class="absolute bottom-2 left-2 flex flex-col space-y-1">
+                            <button class="bg-gray-900 border border-gray-800 text-white w-6 h-6 rounded flex items-center justify-center text-sm font-bold hover:bg-gray-800">+</button>
+                            <button class="bg-gray-900 border border-gray-800 text-white w-6 h-6 rounded flex items-center justify-center text-sm font-bold hover:bg-gray-800">-</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 bg-gray-900/30 border border-gray-800 rounded-xl p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Crime Trend Over Time</h4>
+                        <select class="bg-gray-950 border border-gray-800 text-xs text-gray-400 px-2 py-1 rounded focus:outline-none">
+                            <option>Monthly</option>
+                            <option>Weekly</option>
+                        </select>
+                    </div>
+                    <div class="w-full h-full min-h-[280px]">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <div class="lg:col-span-5 bg-gray-900/30 border border-gray-800 rounded-xl p-5 flex flex-col">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-4">Crime Category Distribution</h4>
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-6 h-full">
+                        <div class="w-40 h-40">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                        <div class="flex-1 space-y-1.5 w-full">
+                            <div class="flex justify-between items-center text-xs text-gray-400"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Theft</div><span>35% (8,599)</span></div>
+                            <div class="flex justify-between items-center text-xs text-gray-400"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Assault</div><span>20% (4,913)</span></div>
+                            <div class="flex justify-between items-center text-xs text-gray-400"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>Cybercrime</div><span>15% (3,685)</span></div>
+                            <div class="flex justify-between items-center text-xs text-gray-400"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>Fraud</div><span>10% (2,457)</span></div>
+                            <div class="flex justify-between items-center text-xs text-gray-400"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Robbery</div><span>8% (1,966)</span></div>
+                            <div class="flex justify-between items-center text-xs text-gray-400"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-gray-500"></span>Others</div><span>12% (2,947)</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 bg-gray-900/30 border border-gray-800 rounded-xl p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Top 5 Dangerous Cities</h4>
+                    </div>
+                    <div class="space-y-4 h-full flex flex-col justify-center">
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-xs font-medium"><span class="text-gray-300">Delhi</span><span class="text-white">4,890</span></div>
+                            <div class="w-full bg-gray-950 h-2 rounded-full overflow-hidden"><div class="bg-red-600 h-full rounded-full" style="width: 100%"></div></div>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-xs font-medium"><span class="text-gray-300">Mumbai</span><span class="text-white">3,450</span></div>
+                            <div class="w-full bg-gray-950 h-2 rounded-full overflow-hidden"><div class="bg-red-500 h-full rounded-full" style="width: 70%"></div></div>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-xs font-medium"><span class="text-gray-300">Bengaluru</span><span class="text-white">2,980</span></div>
+                            <div class="w-full bg-gray-950 h-2 rounded-full overflow-hidden"><div class="bg-red-500/80 h-full rounded-full" style="width: 61%"></div></div>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-xs font-medium"><span class="text-gray-300">Kolkata</span><span class="text-white">2,450</span></div>
+                            <div class="w-full bg-gray-950 h-2 rounded-full overflow-hidden"><div class="bg-orange-500 h-full rounded-full" style="width: 50%"></div></div>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-xs font-medium"><span class="text-gray-300">Chennai</span><span class="text-white">2,120</span></div>
+                            <div class="w-full bg-gray-950 h-2 rounded-full overflow-hidden"><div class="bg-orange-500/80 h-full rounded-full" style="width: 43%"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 bg-gray-900/30 border border-gray-800 rounded-xl p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Recent Crime Alerts</h4>
+                        <a href="#" class="text-xs text-indigo-400 hover:underline">View All</a>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="flex items-start space-x-3 bg-red-950/20 border border-red-900/30 rounded-lg p-3">
+                            <i data-lucide="alert-octagon" class="w-4 h-4 text-red-500 mt-0.5 shrink-0"></i>
+                            <div class="flex-1 min-w-0 flex justify-between gap-2"><p class="text-xs text-gray-200 truncate">High crime reported in Laxmi Nagar, Delhi</p><span class="text-[10px] text-gray-500 whitespace-nowrap">2 mins ago</span></div>
+                        </div>
+                        <div class="flex items-start space-x-3 bg-orange-950/20 border border-orange-900/30 rounded-lg p-3">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 text-orange-500 mt-0.5 shrink-0"></i>
+                            <div class="flex-1 min-w-0 flex justify-between gap-2"><p class="text-xs text-gray-200 truncate">Increase in theft cases in Mumbai</p><span class="text-[10px] text-gray-500 whitespace-nowrap">15 mins ago</span></div>
+                        </div>
+                        <div class="flex items-start space-x-3 bg-indigo-950/20 border border-indigo-900/30 rounded-lg p-3">
+                            <i data-lucide="info" class="w-4 h-4 text-indigo-400 mt-0.5 shrink-0"></i>
+                            <div class="flex-1 min-w-0 flex justify-between gap-2"><p class="text-xs text-gray-200 truncate">Cybercrime spike detected in Bengaluru</p><span class="text-[10px] text-gray-500 whitespace-nowrap">30 mins ago</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 bg-gray-900/30 border border-gray-800 rounded-xl p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Recent Reported Crimes</h4>
+                        <a href="#" class="text-xs text-indigo-400 hover:underline">View All</a>
+                    </div>
+                    <div class="overflow-x-auto w-full">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="text-gray-500 border-b border-gray-850">
+                                    <th class="pb-2 font-semibold">Date</th>
+                                    <th class="pb-2 font-semibold">Region</th>
+                                    <th class="pb-2 font-semibold">City</th>
+                                    <th class="pb-2 font-semibold">Crime Type</th>
+                                    <th class="pb-2 font-semibold text-right">Severity</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-850 text-gray-300">
+                                <tr>
+                                    <td class="py-2.5 text-gray-400">May 31, 2024</td>
+                                    <td class="py-2.5 font-medium">Delhi</td>
+                                    <td class="py-2.5 text-gray-400">Laxmi Nagar</td>
+                                    <td class="py-2.5">Assault</td>
+                                    <td class="py-2.5 text-right"><span class="text-red-400 bg-red-950/40 px-2 py-0.5 rounded border border-red-900/30">High</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 text-gray-400">May 31, 2024</td>
+                                    <td class="py-2.5 font-medium">Maharashtra</td>
+                                    <td class="py-2.5 text-gray-400">Mumbai</td>
+                                    <td class="py-2.5">Theft</td>
+                                    <td class="py-2.5 text-right"><span class="text-orange-400 bg-orange-950/40 px-2 py-0.5 rounded border border-orange-900/30">Medium</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 text-gray-400">May 30, 2024</td>
+                                    <td class="py-2.5 font-medium">Karnataka</td>
+                                    <td class="py-2.5 text-gray-400">Bengaluru</td>
+                                    <td class="py-2.5">Cybercrime</td>
+                                    <td class="py-2.5 text-right"><span class="text-orange-400 bg-orange-950/40 px-2 py-0.5 rounded border border-orange-900/30">Medium</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 text-gray-400">May 30, 2024</td>
+                                    <td class="py-2.5 font-medium">West Bengal</td>
+                                    <td class="py-2.5 text-gray-400">Kolkata</td>
+                                    <td class="py-2.5">Robbery</td>
+                                    <td class="py-2.5 text-right"><span class="text-red-400 bg-red-950/40 px-2 py-0.5 rounded border border-red-900/30">High</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <footer class="border-t border-gray-900 bg-gray-950/40 py-5 text-center text-xs text-gray-500">
+        &copy; 2026 Crime Analytics Platform. Real Insights. Secured Workspace Environment.
+    </footer>
+
+    <div id="stats-component-source" class="hidden">
+        <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-5 backdrop-blur-md flex items-center space-x-4">
+            <div class="bg-indigo-500/10 p-3 rounded-xl border border-indigo-500/20 text-indigo-400"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></div>
+            <div>
+                <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Total Crimes</p>
+                <h3 class="text-xl font-bold text-white mt-0.5">24,567</h3>
+                <p class="text-[11px] text-purple-400 font-semibold mt-0.5">+12.5% vs last year</p>
+            </div>
+        </div>
+        <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-5 backdrop-blur-md flex items-center space-x-4">
+            <div class="bg-emerald-500/10 p-3 rounded-xl border border-emerald-500/20 text-emerald-400"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+            <div>
+                <p class="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Safest Region</p>
+                <h3 class="text-lg font-bold text-white mt-0.5 truncate">Himachal Pradesh</h3>
+                <p class="text-[11px] text-gray-400 mt-0.5">1,245 Crimes</p>
+            </div>
+        </div>
+        <div class="bg-red-950/20 border border-red-900/30 rounded-xl p-5 backdrop-blur-md flex items-center space-x-4">
+            <div class="bg-red-500/10 p-3 rounded-xl border border-red-500/20 text-red-400"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div>
+            <div>
+                <p class="text-[10px] text-red-400 font-bold uppercase tracking-wider">Most Dangerous Region</p>
+                <h3 class="text-lg font-bold text-white mt-0.5">Delhi</h3>
+                <p class="text-[11px] text-gray-400 mt-0.5">4,890 Crimes</p>
+            </div>
+        </div>
+        <div class="bg-gray-900/60 border border-gray-800/80 rounded-xl p-5 backdrop-blur-md flex items-center space-x-4">
+            <div class="bg-blue-500/10 p-3 rounded-xl border border-blue-500/20 text-blue-400"><i data-lucide="trending-up" class="w-5 h-5"></i></div>
+            <div>
+                <p class="text-[10px] text-blue-400 font-bold uppercase tracking-wider">Crime Growth</p>
+                <h3 class="text-xl font-bold text-white mt-0.5">12.5%</h3>
+                <p class="text-[11px] text-gray-400 mt-0.5">vs last year</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Copy reusable card blocks into active target templates
+        document.getElementById('landing-stats-target').innerHTML = document.getElementById('stats-component-source').innerHTML;
+        document.getElementById('dash-stats-target').innerHTML = document.getElementById('stats-component-source').innerHTML;
+
+        // View Toggling engine
+        function switchView(viewName) {
+            const landingView = document.getElementById('landing-view');
+            const dashView = document.getElementById('dashboard-view');
+            const searchBar = document.getElementById('header-search');
+            const authBtn = document.getElementById('auth-btn');
+            const profileCard = document.getElementById('admin-profile');
+            const homeLink = document.getElementById('nav-home-btn');
+            const dashLink = document.getElementById('nav-dash-btn');
+
+            if(viewName === 'dashboard') {
+                landingView.classList.add('hidden');
+                dashView.classList.remove('hidden');
+                searchBar.classList.remove('hidden');
+                authBtn.classList.add('hidden');
+                profileCard.classList.remove('hidden');
+
+                // Dynamic Navigation Header Style Swap
+                dashLink.className = "text-blue-400 border-b-2 border-blue-500 pb-5 pt-5 focus:outline-none transition-colors duration-200";
+                homeLink.className = "text-gray-300 hover:text-white pb-5 pt-5 focus:outline-none transition-colors duration-200";
+            } else {
+                landingView.classList.remove('hidden');
+                dashView.classList.add('hidden');
+                searchBar.classList.add('hidden');
+                authBtn.classList.remove('hidden');
+                profileCard.classList.add('hidden');
+                
+                // Dynamic Navigation Header Style Swap
+                homeLink.className = "text-blue-400 border-b-2 border-blue-500 pb-5 pt-5 focus:outline-none transition-colors duration-200";
+                dashLink.className = "text-gray-300 hover:text-white pb-5 pt-5 focus:outline-none transition-colors duration-200";
+            }
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        //          CHART JS INITIALIZATION
+        // ==========================================
+        const ctxTrend = document.getElementById('trendChart').getContext('2d');
+        new Chart(ctxTrend, {
+            type: 'line',
+            data: {
+                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                datasets: [
+                    {
+                        label: '2024',
+                        data: [2.3, 3.1, 2.8, 3.5, 3.2, 3.8, 3.7, 4.3, 3.8, 3.5, 3.2, 3.4],
+                        borderColor: '#ef4444',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2.5,
+                        tension: 0.3,
+                        pointRadius: 2
+                    },
+                    {
+                        label: '2023',
+                        data: [1.3, 2.1, 1.6, 2.2, 1.8, 2.4, 2.1, 2.9, 2.8, 2.7, 2.4, 3.1],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        borderDash: [4, 4],
+                        tension: 0.3,
+                        pointRadius: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: '#9ca3af', font: { size: 10 } } },
+                    y: { 
+                        grid: { color: '#1f2937' }, 
+                        ticks: { 
+                            color: '#9ca3af', 
+                            font: { size: 10 },
+                            callback: function(value) { return value + 'K'; }
+                        } 
+                    }
+                }
+            }
+        });
+
+        const ctxCategory = document.getElementById('categoryChart').getContext('2d');
+        new Chart(ctxCategory, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [35, 20, 15, 10, 8, 12],
+                    backgroundColor: ['#f97316', '#3b82f6', '#22d3ee', '#6366f1', '#10b981', '#6b7280'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        lucide.createIcons();
+    </script>
+</body>
+</html>
